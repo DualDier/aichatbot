@@ -12,29 +12,27 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 
 def main():
-    if len(sys.argv) >= 1:
-        prompt = sys.argv[1]
-    else:
-        raise Exception("Please provide a prompt.")
-        
+    
+    if len(sys.argv) < 2:
+        raise Exception("You must provide at least one argument.")
+    user_prompt = sys.argv[1]
+    
     print("Hello from aichatbot!")
     response = client.models.generate_content(
-        model='gemini-2.0-flash-001', contents=f'{prompt}'
+        model='gemini-2.0-flash-001', contents=f'{user_prompt}'
     )
     
     usage = response.usage_metadata
-    prompt_token_count = usage.prompt_token_count
-    candidates_token_count = usage.candidates_token_count
+    prompt_tokens = usage.prompt_token_count
+    response_tokens = usage.candidates_token_count
     
+    # Check if '--verbose' was passed
+    if '--verbose' in sys.argv:
+        print(f"User prompt: {user_prompt}")
+        print(f"Prompt tokens: {prompt_tokens}")
+        print(f"Response tokens: {response_tokens}")
     
     print(response.text)
-    print(f"Prompt tokens: {prompt_token_count}")
-    print(f"Response tokens: {candidates_token_count}")
-    
-    
-        
-    
-
-
+    14
 if __name__ == "__main__":
     main()
