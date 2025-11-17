@@ -7,6 +7,7 @@ from functions.get_files_info import schema_get_files_info
 from functions.get_file_content import schema_get_file_content
 from functions.run_python_file import schema_run_python_file
 from functions.write_file import schema_write_file
+from functions.call_function import call_function
 
 
 load_dotenv()
@@ -52,31 +53,53 @@ def main():
         system_instruction=system_prompt
     )
     
-    response = client.models.generate_content(
-         model='gemini-2.0-flash-001', 
-         contents=f'{user_prompt}',
-         config=config,
-    )
-    
-    if response is None or response.usage_metadata is None:
-        print("response is malformed")
-        return
-    
-    usage = response.usage_metadata
-    prompt_tokens = usage.prompt_token_count
-    response_tokens = usage.candidates_token_count
+    messages = [
+        types.Content(role="user", parts=[types.Part(text=user_prompt)]),
+]
     
     # Check if '--verbose' was passed
-    if '--verbose' in sys.argv:
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {prompt_tokens}")
-        print(f"Response tokens: {response_tokens}")
+    verbose_flag = "--verbose" in sys.argv
     
-    if response.function_calls:
-        for function_call_part in response.function_calls:
-            print(f"Calling function: {function_call_part.name}({function_call_part.args})")
-    else:
-        print(response.text)
+    max_iters = 20
+    for i in range(0, max_iters):
+        
+    
+        response = client.models.generate_content(
+            model='gemini-2.0-flash-001', 
+            contents=messages,
+            config=config,
+        )
+        
+        if response is None or response.usage_metadata is None:
+            print("response is malformed")
+            return
+        
+        usage = response.usage_metadata
+        prompt_tokens = usage.prompt_token_count
+        response_tokens = usage.candidates_token_count
+        
+        if response.candidates:
+            for candidate in response.candidates:
+                if candidate is None or candidate.content is None:
+                    continue
+                messages.append(candidate.content)
+        
+        if response.function_calls:
+            for function_call_part in response.function_calls:
+                result = call_function(function_call_part, verbose_flag)
+                messages.append(
+                    types.Content(
+                        role="user",
+                        parts=[types.Part(text=str(result))]
+                    )
+                )
+        
+        if response.function_calls:
+            continue  # loop again after appending tool results
+
+        if response.text:
+            print(response.text)
+            break  # finished
 
 if __name__ == "__main__":
     main()
